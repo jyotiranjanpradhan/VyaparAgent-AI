@@ -1,0 +1,103 @@
+// This is your Prisma schema file.
+// Learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model
+model User {
+  id    Int     @id @default(autoincrement())
+  email String  @unique
+  name  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+  @@map("users")
+}
+
+// Inventory Model
+model Inventory {
+  id                 Int      @id @default(autoincrement())
+  productName        String
+  stockQuantity      Int
+  lowStockThreshold  Int      @default(10)
+  price              Float
+  description        String?  @db.Text
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  orders Order[]
+  alerts LowStockAlert[]
+  @@map("inventory")
+}
+
+// Order Model
+model Order {
+  id             Int      @id @default(autoincrement())
+  userId         Int
+  customerId     Int?
+  customerName   String
+  productId      Int
+  quantity       Int
+  totalAmount    Float
+  status         String   @default("Pending") // Pending, Processing, Delivered
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Inventory @relation(fields: [productId], references: [id])
+  invoice Invoice?
+  agentLogs AgentLog[]
+  @@map("orders")
+}
+
+// Invoice Model
+model Invoice {
+  id             Int      @id @default(autoincrement())
+  orderId        Int      @unique
+  invoiceNumber  String   @unique
+  amount         Float
+  generatedAt    DateTime @default(now())
+  dueDate        DateTime?
+  createdAt      DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  @@map("invoices")
+}
+
+// Low Stock Alert Model
+model LowStockAlert {
+  id             Int      @id @default(autoincrement())
+  productId      Int
+  currentStock   Int
+  threshold      Int
+  alertMessage   String
+  status         String   @default("Active") // Active, Resolved
+  createdAt      DateTime @default(now())
+  resolvedAt     DateTime?
+
+  product Inventory @relation(fields: [productId], references: [id], onDelete: Cascade)
+  @@map("low_stock_alerts")
+}
+
+// Agent Logs Model
+model AgentLog {
+  id             Int      @id @default(autoincrement())
+  orderId        Int?
+  actionType     String   // Intent Detection, Inventory Check, Order Created, Invoice Generated, etc.
+  message        String   @db.Text
+  status         String   @default("Success") // Success, Pending, Failed
+  toolUsed       String?
+  executionTime  Int?     // in milliseconds
+  createdAt      DateTime @default(now())
+
+  order Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  @@map("agent_logs")
+}
